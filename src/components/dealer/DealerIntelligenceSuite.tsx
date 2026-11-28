@@ -109,6 +109,7 @@ export function DealerIntelligenceSuite({
   const [pushLoading, setPushLoading] = useState(false);
   const [sniperDeals, setSniperDeals] = useState<any[]>([]);
   const [loadingDeals, setLoadingDeals] = useState(false);
+  const [liveDemand, setLiveDemand] = useState<{ brand: string; model: string; listingsCount: number; totalViews: number; avgPriceJod: number }[]>([]);
 
   // Trade-in calculator state
   const [tradeInCustomerValue, setTradeInCustomerValue] = useState(14000);
@@ -161,6 +162,15 @@ export function DealerIntelligenceSuite({
       .then((d) => {
         if (d.success && d.data?.deals) {
           setSniperDeals(d.data.deals);
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/dealers/intelligence')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && d.data?.liveDemand) {
+          setLiveDemand(d.data.liveDemand);
         }
       })
       .catch(() => {});
@@ -761,78 +771,56 @@ export function DealerIntelligenceSuite({
         </div>
       )}
 
-      {/* ── TAB 4: JORDAN MARKET DEMAND HEATMAP ──────────────────────── */}
+      {/* ── TAB 4: LIVE PLATFORM DEMAND ──────────────────────── */}
       {activeTab === 'demand' && (
         <div className="space-y-4 pt-2">
           <div className="flex items-center justify-between pb-1">
             <div>
-              <h3 className="text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-1.5">
+              <h3 className="text-sm font-extrabold text-white flex items-center gap-1.5">
                 <TrendingUp className="w-4 h-4 text-emerald-500" />
-                <span>مؤشر طلب الشارع الأردني لشهر {demandData.reportMonth}</span>
+                <span>مؤشر الطلب الفعلي على المنصة</span>
               </h3>
-              <p className="text-[11px] text-gray-500">أكثر السيارات تداولاً وسرعة بيع في معارض وحرة الأردن</p>
+              <p className="text-[11px] text-slate-400">أكثر الموديلات مشاهدة وتوفراً من الإعلانات الحقيقية النشطة حالياً</p>
             </div>
-            <span className="text-[10px] bg-emerald-500/10 text-emerald-500 font-mono font-bold px-2.5 py-1 rounded-full border border-emerald-500/20">
-              تحديث بيانات شهري
+            <span className="text-[10px] bg-emerald-500/10 text-emerald-400 font-mono font-bold px-2.5 py-1 rounded-full border border-emerald-500/20">
+              بيانات حية من قاعدة البيانات
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {demandData.topDemandedModels.map((item) => (
-              <div
-                key={item.rank}
-                className="p-4 rounded-2xl bg-white dark:bg-slate-950 border border-gray-200 dark:border-gray-800 shadow-sm flex flex-col justify-between space-y-3"
-              >
-                <div>
+          {liveDemand.length === 0 ? (
+            <div className="p-8 text-center rounded-2xl bg-[#0e1013] border border-white/[0.08] text-xs text-slate-400">
+              لا توجد بيانات طلب كافية حالياً في قاعدة البيانات.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {liveDemand.map((item, idx) => (
+                <div
+                  key={`${item.brand}-${item.model}-${idx}`}
+                  className="p-4 rounded-2xl bg-[#0e1013] border border-white/[0.08] flex flex-col justify-between space-y-3"
+                >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-gray-900 dark:text-white">
-                      #{item.rank} {item.make}
+                    <span className="text-xs font-black text-white">
+                      #{idx + 1} {item.brand} {item.model}
                     </span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${item.badgeColor}`}>
-                      {item.demandLevelAr}
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      {item.listingsCount} إعلان
                     </span>
                   </div>
-                  <h4 className="font-bold text-sm text-gray-700 dark:text-slate-200 mt-1">{item.model}</h4>
-                  <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">{item.liquidityVerdictAr}</p>
-                </div>
 
-                <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-900 text-xs space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">متوسط بقائها بالمعرض:</span>
-                    <strong className="text-emerald-500">{item.avgDaysOnLot} يوماً فقط</strong>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">متوسط سعر التداول:</span>
-                    <strong className="font-mono">{item.averageTransactionPriceJod.toLocaleString()} د.أ</strong>
+                  <div className="p-2.5 rounded-xl bg-[#14181f] text-xs space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">إجمالي المشاهدات الفعلية:</span>
+                      <strong className="text-emerald-400">{item.totalViews.toLocaleString()}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">متوسط السعر المعروض:</span>
+                      <strong className="font-mono text-[#ffc640]">{item.avgPriceJod.toLocaleString()} د.أ</strong>
+                    </div>
                   </div>
                 </div>
-
-                <div className="pt-1 text-[10px] text-slate-400 border-t border-gray-100 dark:border-gray-800">
-                  <span className="font-bold text-gray-600 dark:text-slate-300">توصية الشراء: </span>
-                  <span className="text-emerald-500 font-bold">{item.importRecommendationAr}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-slate-900/60 border border-gray-200 dark:border-gray-800 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div>
-              <span className="font-bold text-emerald-500 block mb-1">نصيحة الاستيراد: ماذا تشتري؟</span>
-              <ul className="space-y-1 text-[11px] text-gray-600 dark:text-slate-300 list-disc list-inside">
-                {demandData.traderAdviceAr.whatToBuyAr.map((rec, i) => (
-                  <li key={i}>{rec}</li>
-                ))}
-              </ul>
+              ))}
             </div>
-            <div>
-              <span className="font-bold text-rose-500 block mb-1">تنبيه المخاطر: ماذا تتجنب؟</span>
-              <ul className="space-y-1 text-[11px] text-gray-600 dark:text-slate-300 list-disc list-inside">
-                {demandData.traderAdviceAr.whatToAvoidAr.map((avoid, i) => (
-                  <li key={i}>{avoid}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
+          )}
         </div>
       )}
 

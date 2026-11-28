@@ -1,17 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   TrendingDown,
   BellRing,
-  Users,
   Send,
   Eye,
   Heart,
-  Search,
   CheckCircle2,
   Sparkles,
-  DollarSign,
 } from 'lucide-react';
 
 interface Props {
@@ -25,221 +22,179 @@ export function PriceDropRetargeting({
   dealerName = 'معرض السيارات',
   onShowToast,
 }: Props) {
-  const [selectedCarId, setSelectedCarId] = useState<string>(dealerCars[0]?.id || 'demo');
-  const [discountAmount, setDiscountAmount] = useState<number>(700);
+  const [selectedCarId, setSelectedCarId] = useState<string>(dealerCars[0]?.id || '');
+  const [discountAmount, setDiscountAmount] = useState<number>(500);
   const [isCampaignLaunched, setIsCampaignLaunched] = useState(false);
   const [isLaunching, setIsLaunching] = useState(false);
+  const [realStats, setRealStats] = useState<Record<string, { views: number; favoritesCount: number }>>({});
 
-  const selectedCar = dealerCars.find((c) => c.id === selectedCarId) || {
-    id: 'demo',
-    brand: { nameAr: 'كيا' },
-    model: { nameAr: 'سبورتاج هايبرد' },
-    year: 2022,
-    price: 19500,
-  };
+  useEffect(() => {
+    fetch('/api/dealers/intelligence')
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && res.data?.inventoryHealth) {
+          const map: Record<string, { views: number; favoritesCount: number }> = {};
+          for (const item of res.data.inventoryHealth) {
+            map[item.id] = { views: item.views || 0, favoritesCount: item.favoritesCount || 0 };
+          }
+          setRealStats(map);
+        }
+      })
+      .catch(() => {});
+  }, [dealerCars.length]);
 
-  const oldPrice = selectedCar.price;
-  const newPrice = Math.max(1000, oldPrice - discountAmount);
+  useEffect(() => {
+    if (!selectedCarId && dealerCars[0]?.id) {
+      setSelectedCarId(dealerCars[0].id);
+    }
+  }, [dealerCars, selectedCarId]);
 
-  // Audience simulation
-  const favoritedCount = 384;
-  const viewedCount = 1290;
-  const searchingCount = 92;
-  const totalAudience = favoritedCount + viewedCount + searchingCount;
+  const selectedCar = dealerCars.find((c) => c.id === selectedCarId) || dealerCars[0];
+  const oldPrice = selectedCar?.price || 0;
+  const newPrice = Math.max(500, oldPrice - discountAmount);
 
-  const handleLaunchCampaign = () => {
+  const favoritedCount = selectedCar ? (realStats[selectedCar.id]?.favoritesCount ?? 0) : 0;
+  const viewedCount = selectedCar ? (realStats[selectedCar.id]?.views ?? selectedCar.views ?? 0) : 0;
+
+  const handleApplyDiscount = async () => {
+    if (!selectedCar) return;
     setIsLaunching(true);
-    setTimeout(() => {
+    try {
+      const res = await fetch(`/api/cars/${selectedCar.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ price: newPrice }),
+      });
+      const data = await res.json();
+      if (data?.success) {
+        setIsCampaignLaunched(true);
+        onShowToast(`تم تخفيض سعر الإعلان فعلياً إلى ${newPrice.toLocaleString()} د.أ!`);
+      } else {
+        onShowToast(data?.error || 'تعذر تحديث السعر');
+      }
+    } catch {
+      onShowToast('حدث خطأ أثناء تحديث السعر');
+    } finally {
       setIsLaunching(false);
-      setIsCampaignLaunched(true);
-      onShowToast(`تم إطلاق حملة تخفيض السعر بنجاح إلى ${totalAudience.toLocaleString()} مستخدم مهتم!`);
-    }, 1200);
+    }
   };
+
+  if (dealerCars.length === 0) {
+    return (
+      <div className="p-8 text-center rounded-2xl bg-[#0e1013] border border-white/[0.08] text-xs text-slate-400">
+        لا توجد سيارات في معرضك لتخفيض سعرها.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
-      {/* Header Banner */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-500/15 via-orange-500/10 to-amber-500/15 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+      <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-500/15 via-orange-500/10 to-amber-500/15 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow shrink-0">
             <TrendingDown className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-extrabold text-slate-900 dark:text-white text-sm block">
-              مُطلق حملات إعادة الاستهداف الآلي عند تخفيض السعر (Price-Drop Retargeting)
-            </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              عندما تخفض سعر سيارتك؛ يرسل المحرك إشعاراً فورياً على هواتف كل من حفظ السيارة بالمفضلة أو شاهدها خلال آخر 14 يوماً!
+            <h3 className="font-black text-white text-sm">تخفيض السعر الحقيقي لإعلانات المعرض</h3>
+            <p className="text-[11px] text-slate-400">
+              يعرض المشاهدات والحفظ الحقيقي للسيارة ويتيح لك تطبيق التخفيض مباشرة على الإعلان الفعلي
             </p>
           </div>
         </div>
-
-        <span className="px-3 py-1 rounded-full text-xs font-black bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30">
-          معدل استجابة +42% خلال 24 ساعة
-        </span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Controls Column (5 cols) */}
-        <div className="lg:col-span-5 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="lg:col-span-5 p-5 rounded-2xl bg-[#0e1013] border border-white/[0.08] space-y-4">
           <div>
-            <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-              اختر السيارة لتخفيض سعرها
-            </label>
+            <label className="text-[11px] font-bold text-slate-400 block mb-1">اختر السيارة لتخفيض سعرها</label>
             <select
               value={selectedCarId}
               onChange={(e) => {
                 setSelectedCarId(e.target.value);
                 setIsCampaignLaunched(false);
               }}
-              className="w-full text-xs p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-bold"
+              className="w-full text-xs p-2.5 rounded-xl bg-[#14181f] border border-white/10 text-white font-bold"
             >
-              {dealerCars.length > 0 ? (
-                dealerCars.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.brand?.nameAr} {c.model?.nameAr} ({c.year}) — السعر الحالي: {c.price?.toLocaleString()} د.أ
-                  </option>
-                ))
-              ) : (
-                <option value="demo">كيا سبورتاج 2022 — 19,500 د.أ</option>
-              )}
+              {dealerCars.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.brand?.nameAr} {c.model?.nameAr} ({c.year}) — السعر الحالي: {c.price?.toLocaleString()} د.أ
+                </option>
+              ))}
             </select>
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                قيمة التخفيض المقترح (د.أ)
-              </label>
-              <span className="text-xs font-black text-rose-500 font-mono">
-                -{discountAmount} د.أ
-              </span>
+            <div className="flex justify-between text-xs mb-1">
+              <span className="text-slate-400 font-bold">قيمة التخفيض (د.أ)</span>
+              <span className="font-mono font-black text-rose-400">-{discountAmount.toLocaleString()} د.أ</span>
             </div>
             <input
               type="range"
-              min={100}
-              max={3000}
-              step={50}
+              min="100"
+              max={Math.max(500, Math.round(oldPrice * 0.25))}
+              step="100"
               value={discountAmount}
               onChange={(e) => {
                 setDiscountAmount(Number(e.target.value));
                 setIsCampaignLaunched(false);
               }}
-              className="w-full accent-rose-500 cursor-pointer"
+              className="w-full accent-rose-500"
             />
-            <div className="flex justify-between text-[10px] text-slate-400 font-mono mt-1">
-              <span>100 د.أ</span>
-              <span>1,500 د.أ</span>
-              <span>3,000 د.أ</span>
-            </div>
           </div>
 
-          {/* Pricing Comparison Box */}
-          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-            <div className="flex justify-between items-center">
-              <span className="text-slate-500">السعر السابق المعروض:</span>
-              <span className="font-mono line-through text-slate-400">
-                {oldPrice.toLocaleString()} د.أ
-              </span>
+          <div className="p-3.5 rounded-xl bg-[#14181f] border border-white/10 space-y-1.5 text-xs">
+            <div className="flex justify-between">
+              <span className="text-slate-400">السعر الحالي:</span>
+              <span className="font-mono text-slate-400 line-through">{oldPrice.toLocaleString()} د.أ</span>
             </div>
-            <div className="flex justify-between items-center">
-              <span className="font-bold text-slate-800 dark:text-slate-200">السعر المخفّض الجديد:</span>
-              <span className="text-base font-black font-mono text-emerald-500">
-                {newPrice.toLocaleString()} د.أ
-              </span>
+            <div className="flex justify-between font-black">
+              <span className="text-white">السعر الجديد:</span>
+              <span className="font-mono text-emerald-400 text-base">{newPrice.toLocaleString()} د.أ</span>
             </div>
-            <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-800">
-              <span className="text-rose-500 font-bold">نسبة الخصم:</span>
-              <span className="font-mono font-bold text-rose-500">
-                {((discountAmount / oldPrice) * 100).toFixed(1)}%
-              </span>
+            <div className="flex justify-between text-[11px] text-rose-400 font-bold pt-1 border-t border-white/[0.06]">
+              <span>نسبة الخصم:</span>
+              <span>{oldPrice > 0 ? ((discountAmount / oldPrice) * 100).toFixed(1) : '0'}%</span>
             </div>
           </div>
 
           <button
-            onClick={handleLaunchCampaign}
-            disabled={isLaunching || isCampaignLaunched}
-            className={`w-full py-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 shadow-lg cursor-pointer ${
-              isCampaignLaunched
-                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 cursor-default'
-                : 'bg-gradient-to-r from-rose-600 via-orange-600 to-amber-600 hover:opacity-95 text-white'
-            }`}
+            type="button"
+            onClick={handleApplyDiscount}
+            disabled={isLaunching}
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-60 cursor-pointer"
           >
             {isLaunching ? (
-              <span>جاري الإرسال لشبكة المشترين...</span>
+              <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4 animate-spin" /> جاري تحديث السعر...</span>
             ) : isCampaignLaunched ? (
-              <>
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span>تم إرسال الحملة بنجاح ✓</span>
-              </>
+              <span className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" /> تم تحديث السعر إلى {newPrice.toLocaleString()} د.أ</span>
             ) : (
-              <>
-                <Send className="w-4 h-4" />
-                <span>إطلاق إشعار التخفيض لـ {totalAudience.toLocaleString()} زبون </span>
-              </>
+              <span className="flex items-center gap-1.5"><Send className="w-4 h-4" /> تطبيق التخفيض على الإعلان الآن</span>
             )}
           </button>
         </div>
 
-        {/* Audience & Message Preview Column (7 cols) */}
         <div className="lg:col-span-7 space-y-4">
-          {/* Target Audience Reach Grid */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center shadow-sm">
+          <div className="grid grid-cols-2 gap-3 text-center">
+            <div className="p-4 rounded-2xl bg-[#0e1013] border border-white/[0.08]">
               <Heart className="w-5 h-5 text-rose-500 mx-auto mb-1" />
-              <span className="text-[10px] text-slate-500 block">حفظ بالمفضلة</span>
-              <strong className="text-base font-black text-slate-900 dark:text-white font-mono">
-                {favoritedCount}
-              </strong>
-              <span className="text-[9px] text-slate-400 block">مشترٍ مباشر</span>
+              <div className="text-2xl font-black font-mono text-white">{favoritedCount}</div>
+              <span className="text-[11px] text-slate-400 block">حفظ فعلي بالمفضلة</span>
             </div>
 
-            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center shadow-sm">
-              <Eye className="w-5 h-5 text-blue-500 mx-auto mb-1" />
-              <span className="text-[10px] text-slate-500 block">مشاهدات آخر 14 يوم</span>
-              <strong className="text-base font-black text-slate-900 dark:text-white font-mono">
-                {viewedCount.toLocaleString()}
-              </strong>
-              <span className="text-[9px] text-slate-400 block">تفاعل حقيقي</span>
-            </div>
-
-            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center shadow-sm">
-              <Search className="w-5 h-5 text-amber-500 mx-auto mb-1" />
-              <span className="text-[10px] text-slate-500 block">باحثون عن الموديل</span>
-              <strong className="text-base font-black text-slate-900 dark:text-white font-mono">
-                {searchingCount}
-              </strong>
-              <span className="text-[9px] text-slate-400 block">تنبيه بحث</span>
+            <div className="p-4 rounded-2xl bg-[#0e1013] border border-white/[0.08]">
+              <Eye className="w-5 h-5 text-sky-400 mx-auto mb-1" />
+              <div className="text-2xl font-black font-mono text-white">{viewedCount}</div>
+              <span className="text-[11px] text-slate-400 block">مشاهدة فعلية للإعلان</span>
             </div>
           </div>
 
-          {/* Phone Notification Preview Mockup */}
-          <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-white shadow-xl space-y-3">
-            <div className="flex items-center justify-between text-[11px] text-slate-400 pb-2 border-b border-slate-800">
-              <span className="flex items-center gap-1.5 font-bold text-white">
-                <BellRing className="w-3.5 h-3.5 text-rose-400" />
-                معاينة الإشعار الفوري كما سيظهر على هواتف الزبائن
-              </span>
-              <span className="font-mono text-[10px]">الآن • عبر تطبيق وموقع JO Cars</span>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-900 border border-slate-700/80 flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow font-black">
-                %
-              </div>
-              <div className="space-y-1">
-                <span className="text-xs font-black text-white block">
-                   تخفيض سعر حصري! {selectedCar.brand?.nameAr} {selectedCar.model?.nameAr} {selectedCar.year}
-                </span>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  السيارة التي تتابعها بقائمتك انخفض سعرها بمقدار <strong>{discountAmount} د.أ</strong>! السعر الجديد الآن: <strong className="text-emerald-400">{newPrice.toLocaleString()} د.أ</strong> لدى {dealerName}. انقر هنا لمعاينة الفحص والتواصل المباشر مع المعرض.
-                </p>
-              </div>
-            </div>
-
-            <div className="text-[10px] text-slate-400 flex items-center justify-between pt-1">
-              <span>يتم الإرسال عبر: Push Notifications + إشعار داخل المنصة</span>
-              <span className="text-emerald-400 font-bold">وصول مضمون 100%</span>
+          <div className="p-4 rounded-2xl bg-[#0e1013] border border-white/[0.08] space-y-2">
+            <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+              <BellRing className="w-4 h-4 text-rose-400" />
+              <span>معاينة نص الإعلان بعد التخفيض</span>
+            </span>
+            <div className="p-3.5 rounded-xl bg-[#14181f] border border-white/10 text-xs text-slate-300 leading-relaxed">
+              تخفيض سعر {selectedCar?.brand?.nameAr} {selectedCar?.model?.nameAr} {selectedCar?.year} لدى {dealerName}: السعر الجديد <strong className="text-emerald-400">{newPrice.toLocaleString()} د.أ</strong> بدلاً من {oldPrice.toLocaleString()} د.أ.
             </div>
           </div>
         </div>

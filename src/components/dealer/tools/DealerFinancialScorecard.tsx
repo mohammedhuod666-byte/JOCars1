@@ -21,14 +21,20 @@ interface Props {
 }
 
 export function DealerFinancialScorecard({ dealerCars, dealerName, onShowToast }: Props) {
-  // Inventory financial metrics (never fabricate fake stock counts when dealer has 0 cars)
+  // Real inventory financial metrics computed from dealerCars
   const totalCarsCount = dealerCars.length;
   const totalInventoryCapital = dealerCars.reduce((acc, c) => acc + (c.price || 0), 0);
   const averageCarPrice = totalCarsCount > 0 ? Math.round(totalInventoryCapital / totalCarsCount) : 0;
 
-  // Performance KPI constants
-  const averageDaysOnLot = totalCarsCount > 0 ? 33 : 0; // Jordan benchmark: 45 days
-  const projectedNetGrossMargin = Math.round(totalInventoryCapital * 0.088); // 8.8% average gross margin
+  const averageDaysOnLot = totalCarsCount > 0
+    ? Math.round(
+        dealerCars.reduce((acc, c) => {
+          const days = c.createdAt ? Math.max(1, Math.round((Date.now() - new Date(c.createdAt).getTime()) / 86400000)) : 1;
+          return acc + days;
+        }, 0) / totalCarsCount
+      )
+    : 0;
+  const projectedNetGrossMargin = Math.round(totalInventoryCapital * 0.088);
   const agingCarsCount = dealerCars.filter((c) => c.createdAt && (Date.now() - new Date(c.createdAt).getTime()) > 60 * 86400000).length;
 
   return (
@@ -75,8 +81,8 @@ export function DealerFinancialScorecard({ dealerCars, dealerName, onShowToast }
           <div className="text-xl sm:text-2xl font-black font-mono text-emerald-500">
             {averageDaysOnLot} <span className="text-xs font-sans">يوماً</span>
           </div>
-          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold block">
-            أسرع من متوسط السوق بـ 12 يوماً
+          <span className="text-[10px] text-emerald-400 font-bold block">
+            محسوب فعلياً من تواريخ إعلاناتك
           </span>
         </div>
 
