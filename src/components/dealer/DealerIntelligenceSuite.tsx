@@ -37,6 +37,7 @@ import {
   Compass,
   FileText,
   Users,
+  Activity,
 } from 'lucide-react';
 import { calculateTradeInSwap, TradeInCondition } from '@/ai/dealers/trade-in-engine';
 import { calculateImportToZarqa, OriginCountry, ForeignCurrency } from '@/ai/dealers/import-duty-engine';
@@ -55,6 +56,9 @@ import { SocialMediaSyndication } from './tools/SocialMediaSyndication';
 import { BuyerDbrPrescreener } from './tools/BuyerDbrPrescreener';
 import { CompetitorWatchdog } from './tools/CompetitorWatchdog';
 import { DealerFinancialScorecard } from './tools/DealerFinancialScorecard';
+import { InventoryHealthOptimizer } from './tools/InventoryHealthOptimizer';
+import { DealProfitPlanner } from './tools/DealProfitPlanner';
+import { QuickSaleContract } from './tools/QuickSaleContract';
 
 interface Props {
   dealerCars: any[];
@@ -94,7 +98,11 @@ export function DealerIntelligenceSuite({
     | 'holding'
     | 'finance'
     | 'recon'
+    | 'inventory'
+    | 'profit'
+    | 'contract'
   >('sniper');
+  const [toolGroup, setToolGroup] = useState<'all' | 'opps' | 'analytics' | 'calc' | 'sales'>('all');
 
   // Push notification state
   const [pushEnabled, setPushEnabled] = useState(false);
@@ -314,24 +322,53 @@ export function DealerIntelligenceSuite({
         </div>
       </div>
 
-      {/* Navigation Tabs Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 my-4">
+      {/* Category Filter Pills for Clean Organization */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 mt-4 no-scrollbar">
         {[
-          { id: 'sniper', label: 'رادار اللقطات', icon: Flame },
-          { id: 'reverse', label: 'الطلبات المعكوسة', icon: Target },
-          { id: 'sticker', label: 'ملصق الزجاج QR', icon: QrCode },
-          { id: 'deposit', label: 'عربون كليك', icon: CreditCard },
-          { id: 'retarget', label: 'تخفيض السعر', icon: TrendingDown },
-          { id: 'wholesale', label: 'سوق الجملة B2B', icon: Lock },
-          { id: 'warranty', label: 'أرباح الكفالة', icon: ShieldCheck },
-          { id: 'syndication', label: 'النشر السريع', icon: Share2 },
-          { id: 'prescreen', label: 'فاحص DBR', icon: Landmark },
-          { id: 'watchdog', label: 'مؤشر المنافسين', icon: Compass },
-          { id: 'scorecard', label: 'التقرير المالي', icon: TrendingUp },
-          { id: 'tradein', label: 'حاسبة البدل', icon: RefreshCw },
-          { id: 'import', label: 'استيراد الحرة', icon: Ship },
-          { id: 'demand', label: 'مؤشر الطلب', icon: TrendingUp },
-        ].map((tab) => {
+          { id: 'all', label: 'جميع الأدوات (17)' },
+          { id: 'opps', label: 'الصيد والفرص' },
+          { id: 'analytics', label: 'السوق والمخزون' },
+          { id: 'calc', label: 'الحاسبات والأرباح' },
+          { id: 'sales', label: 'البيع والتسويق' },
+        ].map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            onClick={() => setToolGroup(g.id as any)}
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-black whitespace-nowrap border transition-all cursor-pointer ${
+              toolGroup === g.id
+                ? 'bg-[#ffc640] text-[#0e1013] border-[#ffc640]'
+                : 'bg-white/5 text-slate-400 border-white/10 hover:text-white'
+            }`}
+          >
+            {g.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Navigation Tabs Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-1.5 my-3">
+        {[
+          { id: 'sniper', group: 'opps', label: 'رادار اللقطات', icon: Flame },
+          { id: 'reverse', group: 'opps', label: 'الطلبات المعكوسة', icon: Target },
+          { id: 'wholesale', group: 'opps', label: 'سوق الجملة B2B', icon: Lock },
+          { id: 'inventory', group: 'analytics', label: 'صحة المخزون', icon: Activity },
+          { id: 'watchdog', group: 'analytics', label: 'مؤشر المنافسين', icon: Compass },
+          { id: 'demand', group: 'analytics', label: 'مؤشر الطلب', icon: TrendingUp },
+          { id: 'scorecard', group: 'analytics', label: 'التقرير المالي', icon: TrendingUp },
+          { id: 'profit', group: 'calc', label: 'حاسبة ربح الصفقة', icon: Calculator },
+          { id: 'tradein', group: 'calc', label: 'حاسبة البدل', icon: RefreshCw },
+          { id: 'import', group: 'calc', label: 'استيراد الحرة', icon: Ship },
+          { id: 'warranty', group: 'calc', label: 'أرباح الكفالة', icon: ShieldCheck },
+          { id: 'prescreen', group: 'calc', label: 'فاحص DBR', icon: Landmark },
+          { id: 'contract', group: 'sales', label: 'عقد المبايعة', icon: FileText },
+          { id: 'sticker', group: 'sales', label: 'ملصق الزجاج QR', icon: QrCode },
+          { id: 'deposit', group: 'sales', label: 'عربون كليك', icon: CreditCard },
+          { id: 'retarget', group: 'sales', label: 'تخفيض السعر', icon: TrendingDown },
+          { id: 'syndication', group: 'sales', label: 'النشر السريع', icon: Share2 },
+        ]
+          .filter((t) => toolGroup === 'all' || t.group === toolGroup)
+          .map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
@@ -1274,6 +1311,20 @@ export function DealerIntelligenceSuite({
 
       {activeTab === 'scorecard' && (
         <DealerFinancialScorecard
+          dealerCars={dealerCars}
+          dealerName={dealerName}
+          onShowToast={onShowToast}
+        />
+      )}
+
+      {activeTab === 'inventory' && (
+        <InventoryHealthOptimizer dealerCars={dealerCars} />
+      )}
+
+      {activeTab === 'profit' && <DealProfitPlanner />}
+
+      {activeTab === 'contract' && (
+        <QuickSaleContract
           dealerCars={dealerCars}
           dealerName={dealerName}
           onShowToast={onShowToast}
